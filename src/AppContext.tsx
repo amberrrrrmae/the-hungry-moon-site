@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as D from "./data";
-import { fetchTable, HM_TABLES, supabase, syncTable, upsertMany } from "./supabase";
+import { fetchTableSafe, HM_TABLES, supabase, syncTable, upsertMany } from "./supabase";
 import type {
   AppNotification, AuditEntry, CartItem, CashSession, ChatMsg, Course, CustomerProfile, DirectMessage, DMChannel, FulfillmentPreference, GiftCard,
   Ingredient, ItemStatus, MenuItem, NotifCat, NotificationPreferences, Order, PayMethod, PayStatus, ProductReview, Promotion,
@@ -62,13 +62,13 @@ function useStore() {
   const c = useMemo(() => load<any>(CKEY), []);
   const o = useMemo(() => load<any>(OKEY), []);
   const [products, setProducts] = useState<MenuItem[]>(() => {
-    const raw: MenuItem[] = o.products ?? D.SEED_PRODUCTS;
+    const raw: MenuItem[] = Array.isArray(o.products) && o.products.length > 0 ? o.products : D.SEED_PRODUCTS;
     return raw.map((p) => {
       const base = D.SEED_PRODUCTS.find((s) => s.id === p.id);
       return { ...(base ?? {}), ...p, cost: p.cost ?? base?.cost ?? Math.round(p.price * 0.3), station: p.station ?? base?.station ?? "Grill", allergens: p.allergens ?? base?.allergens ?? [], menuPeriod: p.menuPeriod ?? base?.menuPeriod ?? "All Day" };
     });
   });
-  const [orders, setOrders] = useState<Order[]>(() => c.orders ?? D.buildSeedOrders(D.SEED_PRODUCTS));
+  const [orders, setOrders] = useState<Order[]>(() => (Array.isArray(c.orders) && c.orders.length > 0 ? c.orders : D.buildSeedOrders(D.SEED_PRODUCTS)));
   const [cart, setCart] = useState<CartItem[]>(c.cart ?? [{ key: lineKey("P010", ["Steamed Rice"]), productId: "P010", qty: 1, mods: ["Steamed Rice"], modPrice: 0, note: "" }, { key: lineKey("P024", ["Regular"]), productId: "P024", qty: 2, mods: ["Regular"], modPrice: 0, note: "" }]);
   const [direct, setDirect] = useState<CartItem | null>(null);
   const [guestTable, setGuestTable] = useState<string | null>(c.guestTable ?? null);
@@ -80,11 +80,11 @@ function useStore() {
   const [reviews, setReviews] = useState<ProductReview[]>(c.reviews ?? D.SEED_REVIEWS);
   const [favorites, setFavorites] = useState<string[]>(c.favorites ?? ["P001", "P030", "P010"]);
   const [claimed, setClaimed] = useState<string[]>(c.claimed ?? ["PR5"]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>(o.ingredients ?? D.SEED_INGREDIENTS);
-  const [recipes, setRecipes] = useState<Recipe[]>(o.recipes ?? D.SEED_RECIPES);
+  const [ingredients, setIngredients] = useState<Ingredient[]>(() => (Array.isArray(o.ingredients) && o.ingredients.length > 0 ? o.ingredients : D.SEED_INGREDIENTS));
+  const [recipes, setRecipes] = useState<Recipe[]>(() => (Array.isArray(o.recipes) && o.recipes.length > 0 ? o.recipes : D.SEED_RECIPES));
   const [staff, setStaff] = useState<StaffMember[]>(() => normalizeStaff(o.staff));
-  const [promos, setPromos] = useState<Promotion[]>(o.promos ?? D.SEED_PROMOS);
-  const [tables, setTables] = useState<TableT[]>(o.tables ?? D.SEED_TABLES);
+  const [promos, setPromos] = useState<Promotion[]>(() => (Array.isArray(o.promos) && o.promos.length > 0 ? o.promos : D.SEED_PROMOS));
+  const [tables, setTables] = useState<TableT[]>(() => (Array.isArray(o.tables) && o.tables.length > 0 ? o.tables : D.SEED_TABLES));
   const [tickets, setTickets] = useState<Ticket[]>(o.tickets ?? D.SEED_TICKETS);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>(o.serviceRequests ?? D.SEED_SERVICE_REQUESTS);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>(o.waitlist ?? D.SEED_WAITLIST);
@@ -110,6 +110,10 @@ function useStore() {
   const [supabaseLive, setSupabaseLive] = useState(false);
   const sbReadyRef = useRef(false);
   const sbSyncingRef = useRef(false);
+  const lastPushRef = useRef<Record<string, number>>({});
+  const lastPullRef = useRef<Record<string, number>>({});
+  const pushTimersRef = useRef<Record<string, number>>({});
+  const pullTimersRef = useRef<Record<string, number>>({});
 
   // Supabase initial hydration + auto-seed + live Realtime subscription
   useEffect(() => {
@@ -122,10 +126,15 @@ function useStore() {
       setSupabaseLive(true);
 
       const loadOrSeed = async <T,>(table: string, seed: T[], getId: (r: T) => string, apply: (rows: T[]) => void) => {
-        const rows = await fetchTable<T>(table);
-        if (cancelled) return;
-        if (rows.length > 0) apply(rows);
-        else if (seed.length > 0) await upsertMany(table, seed, getId);
+        const res = await fetchTableSafe<T>(table);
+        if (!res.ok || cancelled) return;
+        if (res.rows.length > 0) {
+          lastPullRef.current[table] = Date.now();
+          apply(res.rows);
+        } else if (seed.length > 0) {
+          lastPushRef.current[table] = Date.now();
+          await upsertMany(table, seed, getId);
+        }
       };
 
       sbSyncingRef.current = true;
@@ -155,44 +164,72 @@ function useStore() {
       setTimeout(() => {
         sbSyncingRef.current = false;
         sbReadyRef.current = true;
-      }, 150);
+      }, 300);
     })();
 
-    const ch = sb.channel("hm-live").on("postgres_changes", { event: "*", schema: "public" }, async (payload) => {
+    const ch = sb.channel("hm-live").on("postgres_changes", { event: "*", schema: "public" }, (payload) => {
       const tbl = payload.table;
-      sbSyncingRef.current = true;
-      const pull = async <T,>(t: string, set: (v: T[]) => void) => set(await fetchTable<T>(t));
-      if (tbl === HM_TABLES.products) await pull(tbl, setProducts);
-      else if (tbl === HM_TABLES.orders) await pull(tbl, setOrders);
-      else if (tbl === HM_TABLES.tables) await pull(tbl, setTables);
-      else if (tbl === HM_TABLES.ingredients) await pull(tbl, setIngredients);
-      else if (tbl === HM_TABLES.recipes) await pull(tbl, setRecipes);
-      else if (tbl === HM_TABLES.staff) setStaff(normalizeStaff(await fetchTable<StaffMember>(tbl)));
-      else if (tbl === HM_TABLES.shifts) await pull(tbl, setShifts);
-      else if (tbl === HM_TABLES.reservations) await pull(tbl, setReservations);
-      else if (tbl === HM_TABLES.waitlist) await pull(tbl, setWaitlist);
-      else if (tbl === HM_TABLES.serviceRequests) await pull(tbl, setServiceRequests);
-      else if (tbl === HM_TABLES.reviews) await pull(tbl, setReviews);
-      else if (tbl === HM_TABLES.promos) await pull(tbl, setPromos);
-      else if (tbl === HM_TABLES.giftCards) await pull(tbl, setGiftCards);
-      else if (tbl === HM_TABLES.purchaseOrders) await pull(tbl, setPurchaseOrders);
-      else if (tbl === HM_TABLES.wastage) await pull(tbl, setWastage);
-      else if (tbl === HM_TABLES.alerts) await pull(tbl, setSystemAlerts);
-      else if (tbl === HM_TABLES.messages) await pull(tbl, setDirectMessages);
-      else if (tbl === HM_TABLES.auditLogs) await pull(tbl, setAuditLogs);
-      else if (tbl === HM_TABLES.settings) {
-        const rows = await fetchTable<Settings & { id?: string }>(tbl);
-        if (rows[0]) setSettings(rows[0]);
-      }
-      setTimeout(() => { sbSyncingRef.current = false; }, 100);
+      if (!tbl || Date.now() - (lastPushRef.current[tbl] ?? 0) < 3500) return;
+      if (pullTimersRef.current[tbl]) window.clearTimeout(pullTimersRef.current[tbl]);
+      pullTimersRef.current[tbl] = window.setTimeout(async () => {
+        if (cancelled || Date.now() - (lastPushRef.current[tbl] ?? 0) < 3500) return;
+        const pull = async <T,>(t: string, set: (v: T[]) => void, requireNonEmpty = false) => {
+          const res = await fetchTableSafe<T>(t);
+          if (!res.ok || cancelled) return;
+          if (requireNonEmpty && res.rows.length === 0) return;
+          lastPullRef.current[t] = Date.now();
+          set(res.rows);
+        };
+        if (tbl === HM_TABLES.products) await pull(tbl, setProducts, true);
+        else if (tbl === HM_TABLES.orders) await pull(tbl, setOrders);
+        else if (tbl === HM_TABLES.tables) await pull(tbl, setTables, true);
+        else if (tbl === HM_TABLES.ingredients) await pull(tbl, setIngredients, true);
+        else if (tbl === HM_TABLES.recipes) await pull(tbl, setRecipes);
+        else if (tbl === HM_TABLES.staff) {
+          const res = await fetchTableSafe<StaffMember>(tbl);
+          if (res.ok && res.rows.length > 0 && !cancelled) {
+            lastPullRef.current[tbl] = Date.now();
+            setStaff(normalizeStaff(res.rows));
+          }
+        }
+        else if (tbl === HM_TABLES.shifts) await pull(tbl, setShifts);
+        else if (tbl === HM_TABLES.reservations) await pull(tbl, setReservations);
+        else if (tbl === HM_TABLES.waitlist) await pull(tbl, setWaitlist);
+        else if (tbl === HM_TABLES.serviceRequests) await pull(tbl, setServiceRequests);
+        else if (tbl === HM_TABLES.reviews) await pull(tbl, setReviews);
+        else if (tbl === HM_TABLES.promos) await pull(tbl, setPromos);
+        else if (tbl === HM_TABLES.giftCards) await pull(tbl, setGiftCards);
+        else if (tbl === HM_TABLES.purchaseOrders) await pull(tbl, setPurchaseOrders);
+        else if (tbl === HM_TABLES.wastage) await pull(tbl, setWastage);
+        else if (tbl === HM_TABLES.alerts) await pull(tbl, setSystemAlerts);
+        else if (tbl === HM_TABLES.messages) await pull(tbl, setDirectMessages);
+        else if (tbl === HM_TABLES.auditLogs) await pull(tbl, setAuditLogs);
+        else if (tbl === HM_TABLES.settings) {
+          const res = await fetchTableSafe<Settings & { id?: string }>(tbl);
+          if (res.ok && res.rows[0] && !cancelled) {
+            lastPullRef.current[tbl] = Date.now();
+            setSettings(res.rows[0]);
+          }
+        }
+      }, 450);
     }).subscribe();
 
-    return () => { cancelled = true; sb.removeChannel(ch); };
+    return () => {
+      cancelled = true;
+      Object.values(pushTimersRef.current).forEach((t) => window.clearTimeout(t));
+      Object.values(pullTimersRef.current).forEach((t) => window.clearTimeout(t));
+      sb.removeChannel(ch);
+    };
   }, []);
 
   const sbPush = <T,>(table: string, rows: T[], getId: (r: T) => string) => {
     if (!sbReadyRef.current || sbSyncingRef.current) return;
-    void syncTable(table, rows, getId);
+    if (Date.now() - (lastPullRef.current[table] ?? 0) < 1200) return;
+    if (pushTimersRef.current[table]) window.clearTimeout(pushTimersRef.current[table]);
+    pushTimersRef.current[table] = window.setTimeout(() => {
+      lastPushRef.current[table] = Date.now();
+      void syncTable(table, rows, getId);
+    }, 400);
   };
   useEffect(() => sbPush(HM_TABLES.products, products, (x) => x.id), [products]);
   useEffect(() => sbPush(HM_TABLES.orders, orders, (x) => x.id), [orders]);
@@ -222,19 +259,19 @@ function useStore() {
         if (e.data?.type === "sync") {
           syncingRef.current = true;
           const nc = load<any>(CKEY), no = load<any>(OKEY);
-          if (nc.orders) setOrders(nc.orders);
-          if (no.products) setProducts(no.products);
-          if (no.tables) setTables(no.tables);
+          if (nc.orders?.length) setOrders(nc.orders);
+          if (no.products?.length) setProducts(no.products);
+          if (no.tables?.length) setTables(no.tables);
           if (no.serviceRequests) setServiceRequests(no.serviceRequests);
           if (no.kitchenChat) setKitchenChat(no.kitchenChat);
           if (no.waitlist) setWaitlist(no.waitlist);
-          if (no.ingredients) setIngredients(no.ingredients);
+          if (no.ingredients?.length) setIngredients(no.ingredients);
           if (no.recipes) setRecipes(no.recipes);
           if (no.systemAlerts) setSystemAlerts(no.systemAlerts);
           if (no.directMessages) setDirectMessages(no.directMessages);
           if (no.shifts) setShifts(no.shifts);
           if (no.auditLogs) setAuditLogs(no.auditLogs);
-          if (no.staff) setStaff(no.staff);
+          if (no.staff?.length) setStaff(normalizeStaff(no.staff));
           setTimeout(() => { syncingRef.current = false; }, 50);
         }
       };

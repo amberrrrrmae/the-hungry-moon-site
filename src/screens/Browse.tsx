@@ -36,7 +36,7 @@ export function Dashboard() {
       </header>
 
       <section className="card fade-up" style={{ position: "relative", overflow: "hidden", minHeight: 250, display: "grid", alignItems: "end" }}>
-        <Img src={products[0].image} alt="" h="100%" className="kenburns" style={{ position: "absolute", inset: 0 }} />
+        <Img src={products[0]?.image ?? ""} alt="" h="100%" className="kenburns" style={{ position: "absolute", inset: 0 }} />
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(10,10,15,.95) 30%, rgba(10,10,15,.2))" }} />
         <div style={{ position: "relative", padding: "clamp(24px,4vw,44px)", display: "grid", gap: 12, maxWidth: 520 }}>
           <span className="eyebrow">New Moon Special</span>
@@ -215,7 +215,7 @@ export function FoodDetail({ id, query }: { id: string; query: string }) {
   const { products, product, addToCart, favorites, setFavorites, setDirect, reviews, addReview, authed, toast, guestTable } = useApp();
   const p = product(id);
   const [qty, setQty] = useState(1); const [note, setNote] = useState("");
-  const [sel, setSel] = useState<Record<string, string[]>>(() => Object.fromEntries((p?.modifiers ?? []).map((g) => [g.name, g.required ? [g.options.find((o) => o.available !== false)?.label ?? g.options[0].label] : []])));
+  const [sel, setSel] = useState<Record<string, string[]>>(() => Object.fromEntries((p?.modifiers ?? []).map((g) => [g.name, g.required ? [g.options.find((o) => o.available !== false)?.label ?? g.options[0]?.label ?? ""] : []])));
   const [open, setOpen] = useState(query.includes("reviews"));
   const [rf, setRf] = useState(0); const [rs, setRs] = useState("new");
   const [myR, setMyR] = useState(0); const [hov, setHov] = useState(0); const [myC, setMyC] = useState("");

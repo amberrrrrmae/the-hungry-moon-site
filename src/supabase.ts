@@ -29,8 +29,8 @@ export const HM_TABLES = {
   settings: "hm_settings",
 } as const;
 
-export async function fetchTable<T>(table: string): Promise<T[]> {
-  if (!supabase) return [];
+export async function fetchTableSafe<T>(table: string): Promise<{ ok: boolean; rows: T[] }> {
+  if (!supabase) return { ok: false, rows: [] };
   const all: T[] = [];
   let from = 0;
   const page = 1000;
@@ -38,14 +38,19 @@ export async function fetchTable<T>(table: string): Promise<T[]> {
     const { data, error } = await supabase.from(table).select("data").range(from, from + page - 1);
     if (error) {
       console.error("[supabase:fetch]", table, error);
-      break;
+      return { ok: false, rows: [] };
     }
     if (!data || !data.length) break;
     for (const row of data) all.push(row.data as T);
     if (data.length < page) break;
     from += page;
   }
-  return all;
+  return { ok: true, rows: all };
+}
+
+export async function fetchTable<T>(table: string): Promise<T[]> {
+  const res = await fetchTableSafe<T>(table);
+  return res.rows;
 }
 
 export async function upsertMany<T>(table: string, rows: T[], getId: (r: T) => string) {
@@ -57,7 +62,7 @@ export async function upsertMany<T>(table: string, rows: T[], getId: (r: T) => s
   }
 }
 
-const GUARDED_TABLES = new Set(["hm_staff", "hm_products", "hm_tables", "hm_settings"]);
+const GUARDED_TABLES = new Set(["hm_staff", "hm_products", "hm_tables", "hm_ingredients", "hm_recipes", "hm_orders", "hm_settings"]);
 
 export async function syncTable<T>(table: string, rows: T[], getId: (r: T) => string) {
   if (!supabase) return;

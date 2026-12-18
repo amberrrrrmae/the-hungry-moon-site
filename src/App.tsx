@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { AppProvider, go, useApp, useRoute } from "./AppContext";
 import { OperationsPortal } from "./admin/OperationsPortal";
 import { Toast } from "./components/ui";
@@ -54,11 +54,35 @@ function Router() {
   return <Storefront />;
 }
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | null }> {
+  state: { err: Error | null } = { err: null };
+  static getDerivedStateFromError(err: Error) { return { err }; }
+  componentDidCatch(err: Error, info: ErrorInfo) { console.error("[ui:boundary]", err, info); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--bg)", color: "var(--text)" }}>
+        <div className="card" style={{ maxWidth: 460, padding: 28, display: "grid", gap: 14, textAlign: "center" }}>
+          <span className="eyebrow">Display Interrupted</span>
+          <h1 style={{ fontSize: 28 }}>Something went wrong</h1>
+          <p className="muted" style={{ fontSize: 13 }}>{this.state.err.message}</p>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+            <button className="btn btn-g" onClick={() => window.location.reload()}>Reload Page</button>
+            <button className="btn btn-o" onClick={() => { this.setState({ err: null }); go("/"); }}>Home</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
 export default function App() {
   return (
     <AppProvider>
       <div className="stars-bg" />
-      <Router />
+      <ErrorBoundary>
+        <Router />
+      </ErrorBoundary>
       <Toast />
     </AppProvider>
   );

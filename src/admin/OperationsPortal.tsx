@@ -316,7 +316,7 @@ function AdminOrders() {
   const [reason, setReason] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
   const [mGuest, setMGuest] = useState("Walk-in Guest");
-  const [mDish, setMDish] = useState(products[0].id);
+  const [mDish, setMDish] = useState(products[0]?.id ?? "");
 
   const list = orders.filter((o) => (st === "All" || o.status === st) && (!q || `${o.id} ${o.customerName} ${o.customerPhone ?? ""} ${o.visitType ?? ""}`.toLowerCase().includes(q.toLowerCase())));
 
@@ -412,7 +412,7 @@ function AdminMenu() {
         name: editing.name, category: (editing.category as Category) ?? "Mains", price: +editing.price, cost: +(editing.cost ?? Math.round(+editing.price * 0.3)),
         station: (editing.station as Station) ?? "Grill", allergens: editing.allergens ?? [], menuPeriod: "All Day",
         calories: +(editing.calories ?? 450), prep: +(editing.prep ?? 15), description: editing.description ?? "", ingredients: editing.ingredients ?? ["House seasoning"],
-        tags: editing.tags ?? ["New"], dietary: editing.dietary ?? [], image: editing.image || products[0].image,
+        tags: editing.tags ?? ["New"], dietary: editing.dietary ?? [], image: editing.image || products[0]?.image || "",
         rating: 4.8, reviews: 1, available: editing.available ?? true, modifiers: editing.modifiers ?? [],
       });
       toast("New dish published");
@@ -530,8 +530,8 @@ function AdminInventory() {
   const [adjMode, setAdjMode] = useState<"set" | "inc" | "dec">("set");
   const [adjVal, setAdjVal] = useState("");
   const [adjReason, setAdjReason] = useState("Daily count");
-  const [selDish, setSelDish] = useState(products[0].id);
-  const [draft, setDraft] = useState(recipes.find((r) => r.productId === products[0].id)?.items ?? []);
+  const [selDish, setSelDish] = useState(products[0]?.id ?? "");
+  const [draft, setDraft] = useState(recipes.find((r) => r.productId === products[0]?.id)?.items ?? []);
   useEffect(() => { setDraft(recipes.find((r) => r.productId === selDish)?.items ?? []); }, [selDish, recipes]);
 
   const invValue = ingredients.reduce((a, i) => a + i.qty * i.cost, 0);

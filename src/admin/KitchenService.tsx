@@ -123,7 +123,7 @@ export function KitchenBoard({ sub, setSub }: { sub: KitchenTab; setSub: (t: Kit
   const [supView, setSupView] = useState<"supplies" | "recipes">("supplies");
   const [addSupOpen, setAddSupOpen] = useState(false);
   const [supForm, setSupForm] = useState({ name: "", category: "Produce" as Ingredient["category"], qty: 10, unit: "kg", min: 5, supplier: "Benguet Greens", cost: 150 });
-  const [selDish, setSelDish] = useState(products[0].id);
+  const [selDish, setSelDish] = useState(products[0]?.id ?? "");
   const curRec = recipes.find((r) => r.productId === selDish);
   const [recItems, setRecItems] = useState(curRec?.items ?? []);
   const [recSteps, setRecSteps] = useState((curRec?.steps ?? []).join("\n"));
@@ -417,7 +417,7 @@ export function ServiceFloorplan({ sub }: { sub: ServiceTab; setSub: (t: Service
   const me = staff.find((s) => s.id === staffUser);
   const [zone, setZone] = useState("All");
   const [myOnly, setMyOnly] = useState(false);
-  const [selId, setSelId] = useState(tables[0].id);
+  const [selId, setSelId] = useState(tables[0]?.id ?? "");
   const [chatPeer, setChatPeer] = useState<"service-group" | "kitchen-service">("service-group");
 
   const [payOpen, setPayOpen] = useState(false);
