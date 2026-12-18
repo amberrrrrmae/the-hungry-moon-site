@@ -36,6 +36,28 @@ export const statusLabel = (o: Order) => {
 };
 export const tierInfo = (p: number) => { const t = D.tierOf(p); const next = t === "Silver" ? 1000 : t === "Gold" ? 2000 : null; const base = t === "Silver" ? 0 : t === "Gold" ? 1000 : 2000; return { tier: t, next, toNext: next ? next - p : 0, pct: next ? ((p - base) / (next - base)) * 100 : 100 }; };
 
+function normalizeStaff(list?: StaffMember[]): StaffMember[] {
+  if (!Array.isArray(list) || list.length === 0) return D.SEED_STAFF;
+  const merged = list.map((s) => {
+    const base = D.SEED_STAFF.find((b) => b.id === s.id || b.username === s.username);
+    const role = s.role || base?.role || "Floor Service";
+    return {
+      ...(base ?? {}),
+      ...s,
+      username: (s.username || base?.username || "").toLowerCase(),
+      password: s.password || base?.password || "moonlight",
+      pin: s.pin || base?.pin || "1111",
+      role,
+      status: s.status || base?.status || "Active",
+      perms: s.perms || base?.perms || D.ROLE_PERMS[role],
+    } as StaffMember;
+  });
+  for (const core of D.SEED_STAFF.slice(0, 3)) {
+    if (!merged.some((x) => x.id === core.id || x.username === core.username)) merged.unshift(core);
+  }
+  return merged;
+}
+
 function useStore() {
   const c = useMemo(() => load<any>(CKEY), []);
   const o = useMemo(() => load<any>(OKEY), []);
@@ -60,7 +82,7 @@ function useStore() {
   const [claimed, setClaimed] = useState<string[]>(c.claimed ?? ["PR5"]);
   const [ingredients, setIngredients] = useState<Ingredient[]>(o.ingredients ?? D.SEED_INGREDIENTS);
   const [recipes, setRecipes] = useState<Recipe[]>(o.recipes ?? D.SEED_RECIPES);
-  const [staff, setStaff] = useState<StaffMember[]>(o.staff ?? D.SEED_STAFF);
+  const [staff, setStaff] = useState<StaffMember[]>(() => normalizeStaff(o.staff));
   const [promos, setPromos] = useState<Promotion[]>(o.promos ?? D.SEED_PROMOS);
   const [tables, setTables] = useState<TableT[]>(o.tables ?? D.SEED_TABLES);
   const [tickets, setTickets] = useState<Ticket[]>(o.tickets ?? D.SEED_TICKETS);
@@ -113,7 +135,7 @@ function useStore() {
         loadOrSeed(HM_TABLES.tables, tables, (x) => x.id, setTables),
         loadOrSeed(HM_TABLES.ingredients, ingredients, (x) => x.id, setIngredients),
         loadOrSeed(HM_TABLES.recipes, recipes, (x) => x.productId, setRecipes),
-        loadOrSeed(HM_TABLES.staff, staff, (x) => x.id, setStaff),
+        loadOrSeed(HM_TABLES.staff, staff, (x) => x.id, (rows) => setStaff(normalizeStaff(rows))),
         loadOrSeed(HM_TABLES.shifts, shifts, (x) => x.id, setShifts),
         loadOrSeed(HM_TABLES.reservations, reservations, (x) => x.id, setReservations),
         loadOrSeed(HM_TABLES.waitlist, waitlist, (x) => x.id, setWaitlist),
@@ -145,7 +167,7 @@ function useStore() {
       else if (tbl === HM_TABLES.tables) await pull(tbl, setTables);
       else if (tbl === HM_TABLES.ingredients) await pull(tbl, setIngredients);
       else if (tbl === HM_TABLES.recipes) await pull(tbl, setRecipes);
-      else if (tbl === HM_TABLES.staff) await pull(tbl, setStaff);
+      else if (tbl === HM_TABLES.staff) setStaff(normalizeStaff(await fetchTable<StaffMember>(tbl)));
       else if (tbl === HM_TABLES.shifts) await pull(tbl, setShifts);
       else if (tbl === HM_TABLES.reservations) await pull(tbl, setReservations);
       else if (tbl === HM_TABLES.waitlist) await pull(tbl, setWaitlist);

@@ -240,12 +240,13 @@ export function PortalLogin({ portal }: { portal: keyof typeof PORTALS }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (authMode === "pin") {
-      const s = staff.find((x) => x.pin === pin.trim());
+      const s = staff.find((x) => String(x.pin ?? "").trim() === pin.trim());
       if (!s) return setErr("Invalid 4-digit PIN.");
       return finish(s);
     }
-    const s = staff.find((x) => x.username === u.trim().toLowerCase());
-    if (!s || s.password !== pw) return setErr("Invalid username or password.");
+    const ident = u.trim().toLowerCase();
+    const s = staff.find((x) => x.username.toLowerCase() === ident || x.email.toLowerCase() === ident);
+    if (!s || s.password !== pw.trim()) return setErr("Invalid username or password.");
     finish(s);
   };
 

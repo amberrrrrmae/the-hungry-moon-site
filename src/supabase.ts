@@ -57,8 +57,11 @@ export async function upsertMany<T>(table: string, rows: T[], getId: (r: T) => s
   }
 }
 
+const GUARDED_TABLES = new Set(["hm_staff", "hm_products", "hm_tables", "hm_settings"]);
+
 export async function syncTable<T>(table: string, rows: T[], getId: (r: T) => string) {
   if (!supabase) return;
+  if (rows.length === 0 && GUARDED_TABLES.has(table)) return;
   await upsertMany(table, rows, getId);
   const { data, error } = await supabase.from(table).select("id");
   if (error) {
