@@ -86,17 +86,17 @@ function useStore() {
   const [promos, setPromos] = useState<Promotion[]>(() => (Array.isArray(o.promos) && o.promos.length > 0 ? o.promos : D.SEED_PROMOS));
   const [tables, setTables] = useState<TableT[]>(() => (Array.isArray(o.tables) && o.tables.length > 0 ? o.tables : D.SEED_TABLES));
   const [tickets, setTickets] = useState<Ticket[]>(o.tickets ?? D.SEED_TICKETS);
-  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>(o.serviceRequests ?? D.SEED_SERVICE_REQUESTS);
-  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>(o.waitlist ?? D.SEED_WAITLIST);
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(o.purchaseOrders ?? D.SEED_POS);
-  const [wastage, setWastage] = useState<WastageLog[]>(o.wastage ?? D.SEED_WASTAGE);
-  const [giftCards, setGiftCards] = useState<GiftCard[]>(o.giftCards ?? D.SEED_GIFT_CARDS);
-  const [shifts, setShifts] = useState<ShiftEntry[]>(o.shifts ?? D.SEED_SHIFTS);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>(() => (Array.isArray(o.serviceRequests) && o.serviceRequests.length > 0 ? o.serviceRequests : D.SEED_SERVICE_REQUESTS));
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>(() => (Array.isArray(o.waitlist) && o.waitlist.length > 0 ? o.waitlist : D.SEED_WAITLIST));
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(() => (Array.isArray(o.purchaseOrders) && o.purchaseOrders.length > 0 ? o.purchaseOrders : D.SEED_POS));
+  const [wastage, setWastage] = useState<WastageLog[]>(() => (Array.isArray(o.wastage) && o.wastage.length > 0 ? o.wastage : D.SEED_WASTAGE));
+  const [giftCards, setGiftCards] = useState<GiftCard[]>(() => (Array.isArray(o.giftCards) && o.giftCards.length > 0 ? o.giftCards : D.SEED_GIFT_CARDS));
+  const [shifts, setShifts] = useState<ShiftEntry[]>(() => (Array.isArray(o.shifts) && o.shifts.length > 0 ? o.shifts : D.SEED_SHIFTS));
   const [cashSession, setCashSession] = useState<CashSession>(o.cashSession ?? D.SEED_CASH_SESSION);
-  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(o.auditLogs ?? D.SEED_AUDIT);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(() => (Array.isArray(o.auditLogs) && o.auditLogs.length > 0 ? o.auditLogs : D.SEED_AUDIT));
   const [kitchenChat, setKitchenChat] = useState<ChatMsg[]>(o.kitchenChat ?? D.SEED_CHAT);
-  const [systemAlerts, setSystemAlerts] = useState<SystemAlert[]>(o.systemAlerts ?? D.SEED_ALERTS);
-  const [directMessages, setDirectMessages] = useState<DirectMessage[]>(o.directMessages ?? D.SEED_DMS);
+  const [systemAlerts, setSystemAlerts] = useState<SystemAlert[]>(() => (Array.isArray(o.systemAlerts) && o.systemAlerts.length > 0 ? o.systemAlerts : D.SEED_ALERTS));
+  const [directMessages, setDirectMessages] = useState<DirectMessage[]>(() => (Array.isArray(o.directMessages) && o.directMessages.length > 0 ? o.directMessages : D.SEED_DMS));
   const [settings, setSettings] = useState<Settings>({ onlineOrdering: true, lowStockAlerts: true, autoConfirm: false, statusAlerts: true, branch: "BGC Flagship", taxRate: 8, serviceRate: 10, busyMode: false, ...(o.settings ?? {}) });
   const [activity, setActivity] = useState<Activity[]>(o.activity ?? [
     { at: "19:36", text: "HM-1034 moved to Ready by Chef Ramon" }, { at: "19:28", text: "Shipment received: Calamansi +12 kg" }, { at: "19:15", text: "Table 5 requested the bill" }, { at: "18:52", text: "Seafood Kare-Kare marked 86'd" }, { at: "18:40", text: "Reservation RSV-5210 confirmed" },
@@ -138,33 +138,40 @@ function useStore() {
       };
 
       sbSyncingRef.current = true;
-      await Promise.all([
-        loadOrSeed(HM_TABLES.products, products, (x) => x.id, setProducts),
-        loadOrSeed(HM_TABLES.orders, orders, (x) => x.id, setOrders),
-        loadOrSeed(HM_TABLES.tables, tables, (x) => x.id, setTables),
-        loadOrSeed(HM_TABLES.ingredients, ingredients, (x) => x.id, setIngredients),
-        loadOrSeed(HM_TABLES.recipes, recipes, (x) => x.productId, setRecipes),
-        loadOrSeed(HM_TABLES.staff, staff, (x) => x.id, (rows) => setStaff(normalizeStaff(rows))),
-        loadOrSeed(HM_TABLES.shifts, shifts, (x) => x.id, setShifts),
-        loadOrSeed(HM_TABLES.reservations, reservations, (x) => x.id, setReservations),
-        loadOrSeed(HM_TABLES.waitlist, waitlist, (x) => x.id, setWaitlist),
-        loadOrSeed(HM_TABLES.serviceRequests, serviceRequests, (x) => x.id, setServiceRequests),
-        loadOrSeed(HM_TABLES.reviews, reviews, (x) => x.id, setReviews),
-        loadOrSeed(HM_TABLES.promos, promos, (x) => x.id, setPromos),
-        loadOrSeed(HM_TABLES.giftCards, giftCards, (x) => x.code, setGiftCards),
-        loadOrSeed(HM_TABLES.purchaseOrders, purchaseOrders, (x) => x.id, setPurchaseOrders),
-        loadOrSeed(HM_TABLES.wastage, wastage, (x) => x.id, setWastage),
-        loadOrSeed(HM_TABLES.alerts, systemAlerts, (x) => x.id, setSystemAlerts),
-        loadOrSeed(HM_TABLES.messages, directMessages, (x) => x.id, setDirectMessages),
-        loadOrSeed(HM_TABLES.auditLogs, auditLogs, (x) => x.id, setAuditLogs),
-        loadOrSeed(HM_TABLES.customers, D.SEED_CUSTOMERS, (x) => x.id, () => {}),
-        loadOrSeed(HM_TABLES.dailyStats, D.DAILY, (x) => x.d, () => {}),
-        loadOrSeed(HM_TABLES.settings, [{ id: "main", ...settings }], (x) => x.id, (rows) => { if (rows[0]) setSettings(rows[0]); }),
-      ]);
+      const loaders: (() => Promise<void>)[] = [
+        () => loadOrSeed(HM_TABLES.products, products, (x) => x.id, setProducts),
+        () => loadOrSeed(HM_TABLES.orders, orders, (x) => x.id, setOrders),
+        () => loadOrSeed(HM_TABLES.tables, tables, (x) => x.id, setTables),
+        () => loadOrSeed(HM_TABLES.ingredients, ingredients, (x) => x.id, setIngredients),
+        () => loadOrSeed(HM_TABLES.recipes, recipes, (x) => x.productId, setRecipes),
+        () => loadOrSeed(HM_TABLES.staff, staff, (x) => x.id, (rows) => setStaff(normalizeStaff(rows))),
+        () => loadOrSeed(HM_TABLES.shifts, shifts, (x) => x.id, setShifts),
+        () => loadOrSeed(HM_TABLES.reservations, reservations, (x) => x.id, setReservations),
+        () => loadOrSeed(HM_TABLES.waitlist, waitlist, (x) => x.id, setWaitlist),
+        () => loadOrSeed(HM_TABLES.serviceRequests, serviceRequests, (x) => x.id, setServiceRequests),
+        () => loadOrSeed(HM_TABLES.reviews, reviews, (x) => x.id, setReviews),
+        () => loadOrSeed(HM_TABLES.promos, promos, (x) => x.id, setPromos),
+        () => loadOrSeed(HM_TABLES.giftCards, giftCards, (x) => x.code, setGiftCards),
+        () => loadOrSeed(HM_TABLES.purchaseOrders, purchaseOrders, (x) => x.id, setPurchaseOrders),
+        () => loadOrSeed(HM_TABLES.wastage, wastage, (x) => x.id, setWastage),
+        () => loadOrSeed(HM_TABLES.alerts, systemAlerts, (x) => x.id, setSystemAlerts),
+        () => loadOrSeed(HM_TABLES.messages, directMessages, (x) => x.id, setDirectMessages),
+        () => loadOrSeed(HM_TABLES.auditLogs, auditLogs, (x) => x.id, setAuditLogs),
+        () => loadOrSeed(HM_TABLES.customers, D.SEED_CUSTOMERS, (x) => x.id, () => {}),
+        () => loadOrSeed(HM_TABLES.dailyStats, D.DAILY, (x) => x.d, () => {}),
+        () => loadOrSeed(HM_TABLES.settings, [{ id: "main", ...settings }], (x) => x.id, (rows) => { if (rows[0]) setSettings(rows[0]); }),
+      ];
+      for (let i = 0; i < loaders.length; i += 3) {
+        if (cancelled) break;
+        await Promise.all(loaders.slice(i, i + 3).map((fn) => fn()));
+      }
       setTimeout(() => {
+        if (cancelled) return;
+        Object.values(pushTimersRef.current).forEach((t) => window.clearTimeout(t));
+        pushTimersRef.current = {};
         sbSyncingRef.current = false;
         sbReadyRef.current = true;
-      }, 300);
+      }, 600);
     })();
 
     const ch = sb.channel("hm-live").on("postgres_changes", { event: "*", schema: "public" }, (payload) => {
@@ -224,12 +231,12 @@ function useStore() {
 
   const sbPush = <T,>(table: string, rows: T[], getId: (r: T) => string) => {
     if (!sbReadyRef.current || sbSyncingRef.current) return;
-    if (Date.now() - (lastPullRef.current[table] ?? 0) < 1200) return;
+    if (Date.now() - (lastPullRef.current[table] ?? 0) < 2000) return;
     if (pushTimersRef.current[table]) window.clearTimeout(pushTimersRef.current[table]);
     pushTimersRef.current[table] = window.setTimeout(() => {
       lastPushRef.current[table] = Date.now();
       void syncTable(table, rows, getId);
-    }, 400);
+    }, 800);
   };
   useEffect(() => sbPush(HM_TABLES.products, products, (x) => x.id), [products]);
   useEffect(() => sbPush(HM_TABLES.orders, orders, (x) => x.id), [orders]);

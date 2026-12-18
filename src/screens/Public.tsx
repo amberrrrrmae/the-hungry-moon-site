@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { go, useApp } from "../AppContext";
 import { Icon } from "../components/Icons";
 import { MoonLogo } from "../components/MoonLogo";
@@ -229,6 +229,11 @@ export function PortalLogin({ portal }: { portal: keyof typeof PORTALS }) {
   const [authMode, setAuthMode] = useState<"pw" | "pin">(portal === "admin" ? "pw" : "pin");
   const [u, setU] = useState(""); const [pw, setPw] = useState(""); const [pin, setPin] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setAuthMode(portal === "admin" ? "pw" : "pin");
+    setU(""); setPw(""); setPin(""); setErr(""); setBusy(false);
+  }, [portal]);
 
   const finish = (s: typeof staff[0]) => {
     if (s.status !== "Active") return setErr("Account deactivated. Contact administrator.");

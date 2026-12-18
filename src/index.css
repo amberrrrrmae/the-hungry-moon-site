@@ -54,7 +54,7 @@ label.f { display: grid; gap: 6px; font-size: 11px; letter-spacing: .12em; text-
 .tag.green { background: rgba(143,207,166,.12); color: var(--ok); }
 .tag.dim { background: var(--s3); color: var(--cm); }
 .badge { position: absolute; top: -4px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: var(--bg); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
-.hscroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.hscroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; max-width: 100%; min-width: 0; }
 .hscroll::-webkit-scrollbar { display: none; }
 .divider { height: 1px; background: var(--line); }
 

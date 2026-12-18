@@ -436,7 +436,7 @@ export function ServiceFloorplan({ sub }: { sub: ServiceTab; setSub: (t: Service
   const visibleTables = tables.filter((t) => (zone === "All" || t.zone === zone) && (!myOnly || t.server === me?.name));
   const openReqs = serviceRequests.filter((r) => r.status !== "Resolved");
   const readyOrders = orders.filter((o) => o.status === "ready");
-  const myShift = shifts.find((s) => s.staffId === me?.id) ?? shifts[2];
+  const myShift = shifts.find((s) => s.staffId === me?.id) ?? shifts[0] ?? { id: "SH-CUR", staffId: me?.id ?? "", name: me?.name ?? "Staff", role: me?.role ?? "Floor Service", date: new Date().toISOString().slice(0, 10), start: "10:00", end: "22:00", sales: 0, tips: 0 };
 
   const addDish = (pid: string) => {
     const p = products.find((x) => x.id === pid);

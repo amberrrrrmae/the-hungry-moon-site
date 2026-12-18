@@ -62,23 +62,37 @@ export async function upsertMany<T>(table: string, rows: T[], getId: (r: T) => s
   }
 }
 
-const GUARDED_TABLES = new Set(["hm_staff", "hm_products", "hm_tables", "hm_ingredients", "hm_recipes", "hm_orders", "hm_settings"]);
+const GUARDED_TABLES = new Set([
+  "hm_staff", "hm_products", "hm_tables", "hm_ingredients", "hm_recipes", "hm_orders", "hm_settings",
+  "hm_shifts", "hm_reservations", "hm_service_requests", "hm_promos", "hm_reviews", "hm_purchase_orders", "hm_wastage",
+]);
+
+let queue: Promise<void> = Promise.resolve();
+function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queue.then(fn, fn);
+  queue = next.then(() => undefined, () => undefined);
+  return next;
+}
 
 export async function syncTable<T>(table: string, rows: T[], getId: (r: T) => string) {
   if (!supabase) return;
   if (rows.length === 0 && GUARDED_TABLES.has(table)) return;
-  await upsertMany(table, rows, getId);
-  const { data, error } = await supabase.from(table).select("id");
-  if (error) {
-    console.error("[supabase:sync-select]", table, error);
-    return;
-  }
-  if (data) {
-    const keep = new Set(rows.map(getId));
-    const delIds = data.map((r) => r.id as string).filter((id) => !keep.has(id));
-    if (delIds.length) {
-      const { error: delErr } = await supabase.from(table).delete().in("id", delIds);
-      if (delErr) console.error("[supabase:sync-delete]", table, delErr);
+  return enqueue(async () => {
+    if (!supabase) return;
+    await upsertMany(table, rows, getId);
+    if (rows.length === 0) return;
+    const { data, error } = await supabase.from(table).select("id");
+    if (error) {
+      console.error("[supabase:sync-select]", table, error);
+      return;
     }
-  }
+    if (data) {
+      const keep = new Set(rows.map(getId));
+      const delIds = data.map((r) => r.id as string).filter((id) => !keep.has(id));
+      if (delIds.length) {
+        const { error: delErr } = await supabase.from(table).delete().in("id", delIds);
+        if (delErr) console.error("[supabase:sync-delete]", table, delErr);
+      }
+    }
+  });
 }

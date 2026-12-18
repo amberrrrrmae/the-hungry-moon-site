@@ -113,7 +113,7 @@ export function OperationsPortal({ route }: { route: string }) {
         </div>
       </header>
 
-      <main className="ops-main" style={{ position: "relative", zIndex: 1 }}>
+      <main className="ops-main" style={{ position: "relative", zIndex: 1, minWidth: 0, overflowX: "hidden" }}>
         <div className="only-lg">
           <TopBar
             placeholder={ws === "admin" ? "Search orders, guests, menu, staff…" : ws === "kitchen" ? "Search tickets, dishes, supplies…" : "Search tables, guests, waitlist…"}
@@ -240,7 +240,7 @@ function AdminDashboard({ setTab }: { setTab: (t: AdminTab) => void }) {
         <select value={otype} onChange={(e) => setOtype(e.target.value as any)} style={{ width: 145, padding: "6px 10px" }}><option value="All">All Channels</option>{(["Dine-In", "Pickup", "Take-Out", "Delivery"] as Fulfillment[]).map((t) => <option key={t}>{t}</option>)}</select>
       </div>
 
-      <div className="stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 12 }}>
+      <div className="stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,210px),1fr))", gap: 12 }}>
         <button className="card hov kpi" style={{ textAlign: "left" }} onClick={() => setTab("analytics")}>
           <div className="eyebrow">Revenue ({delta >= 0 ? `+${delta}%` : `${delta}%`})</div><div className="v gold">{peso(rev)}</div>
         </button>
@@ -261,7 +261,7 @@ function AdminDashboard({ setTab }: { setTab: (t: AdminTab) => void }) {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,290px),1fr))", gap: 18 }}>
         <section className="card" style={{ padding: 20, display: "grid", gap: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 style={{ fontSize: 20 }}>Sales Pulse</h3>
@@ -316,7 +316,7 @@ function AdminOrders() {
   const [reason, setReason] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
   const [mGuest, setMGuest] = useState("Walk-in Guest");
-  const [mDish, setMDish] = useState(products[0]?.id ?? "");
+  const [mDish, setMDish] = useState(products.find((p) => p.available && !p.archived)?.id ?? products[0]?.id ?? "");
 
   const list = orders.filter((o) => (st === "All" || o.status === st) && (!q || `${o.id} ${o.customerName} ${o.customerPhone ?? ""} ${o.visitType ?? ""}`.toLowerCase().includes(q.toLowerCase())));
 
@@ -381,15 +381,26 @@ function AdminOrders() {
           </form>
         </Modal>
       )}
-      {manualOpen && (
-        <Modal title="Create Manual Order" onClose={() => setManualOpen(false)}>
-          <form onSubmit={(e) => { e.preventDefault(); placeOrder({ lines: [{ key: mDish, productId: mDish, qty: 1, mods: [], modPrice: 0, note: "" }], fulfillment: { type: "Pickup", time: "ASAP (20–30 min)" }, method: "Cash", payStatus: "Pay on Pickup", isDirect: true, guestName: mGuest }); setManualOpen(false); toast("Manual order created"); }} style={{ display: "grid", gap: 12 }}>
-            <label className="f">Guest Name<input value={mGuest} onChange={(e) => setMGuest(e.target.value)} required /></label>
-            <label className="f">Dish<select value={mDish} onChange={(e) => setMDish(e.target.value)}>{products.filter((p) => p.available).map((p) => <option key={p.id} value={p.id}>{p.name} ({peso(p.price)})</option>)}</select></label>
-            <button className="btn btn-g">Submit Order</button>
-          </form>
-        </Modal>
-      )}
+      {manualOpen && (() => {
+        const activeDishes = products.filter((p) => p.available && !p.archived);
+        const dishId = activeDishes.some((p) => p.id === mDish) ? mDish : activeDishes[0]?.id ?? "";
+        return (
+          <Modal title="Create Manual Order" onClose={() => setManualOpen(false)}>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (!dishId) return toast("No available dishes");
+              const res = placeOrder({ lines: [{ key: dishId, productId: dishId, qty: 1, mods: [], modPrice: 0, note: "" }], fulfillment: { type: "Pickup", time: "ASAP (20–30 min)" }, method: "Cash", payStatus: "Pay on Pickup", isDirect: true, guestName: mGuest });
+              if (!res.ok) return toast(res.error ?? "Order failed");
+              setManualOpen(false);
+              toast(`Manual order ${res.id} created`);
+            }} style={{ display: "grid", gap: 12 }}>
+              <label className="f">Guest Name<input value={mGuest} onChange={(e) => setMGuest(e.target.value)} required /></label>
+              <label className="f">Dish<select value={dishId} onChange={(e) => setMDish(e.target.value)}>{activeDishes.map((p) => <option key={p.id} value={p.id}>{p.name} ({peso(p.price)})</option>)}</select></label>
+              <button className="btn btn-g">Submit Order</button>
+            </form>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }
