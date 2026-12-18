@@ -54,7 +54,7 @@ label.f { display: grid; gap: 6px; font-size: 11px; letter-spacing: .12em; text-
 .tag.green { background: rgba(143,207,166,.12); color: var(--ok); }
 .tag.dim { background: var(--s3); color: var(--cm); }
 .badge { position: absolute; top: -4px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: var(--bg); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
-.hscroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; max-width: 100%; min-width: 0; }
+.hscroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; max-width: 100%; min-width: 0; width: 100%; }
 .hscroll::-webkit-scrollbar { display: none; }
 .divider { height: 1px; background: var(--line); }
 
@@ -116,4 +116,7 @@ table.t tr.warn { background: rgba(232,160,160,.05); }
 @media (max-width: 720px) { .hide-sm { display: none !important; } }
 @media (min-width: 1024px) { .hide-lg { display: none !important; } }
 @media (max-width: 1023px) { .only-lg { display: none !important; } }
+.ops-main, .cust-main { min-width: 0; max-width: 100%; }
+.ops-main .wrap, .cust-main .wrap, .ops-main section, .ops-main .card, .ops-main form, .ops-main .tw { min-width: 0; max-width: 100%; }
+.ops-main .wrap > * { min-width: 0; max-width: 100%; }
 @media (min-width: 1024px) { .cust-main { margin-left: 256px; } .ops-main { margin-left: 240px; } }
